@@ -1,0 +1,11 @@
+# Secrets and saved sessions
+.env
+.auth/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PollEv Check-in</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8;
+    --field: #f5f5f7; --accent: #0071e3; --accent-text: #fff;
+    --ok: #1f9d55; --ok-bg: #e8f7ee; --warn: #b26b00; --warn-bg: #fff4e0;
+    --err: #d70015; --err-bg: #fdecee; --info: #0071e3; --info-bg: #e8f1fd; --idle-bg: #f0f0f3;
+    --log-bg: #1d1d1f; --log-text: #e8e8ed;
+    --radius: 16px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989d; --line: #2c2c2e;
+      --field: #2c2c2e; --accent: #0a84ff;
+      --ok: #30d158; --ok-bg: #0f2a19; --warn: #ffb340; --warn-bg: #2e2210;
+      --err: #ff453a; --err-bg: #331414; --info: #0a84ff; --info-bg: #0d2238; --idle-bg: #2c2c2e;
+      --log-bg: #111113; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; border: 1px solid var(--line); }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+
+  label.field { display: block; margin-bottom: 14px; }
+  label.field > span { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .prefix { display: flex; align-items: center; background: var(--field); border-radius: 10px; border: 1px solid transparent; }
+  .prefix:focus-within, input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  .prefix em { font-style: normal; color: var(--muted); padding-left: 12px; white-space: nowrap; }
+  .prefix input { background: transparent; border: 0; box-shadow: none !important; padding-left: 2px; }
+  input[type=text], input[type=time], input[type=number] {
+    width: 100%; font: inherit; color: var(--text); background: var(--field);
+    border: 1px solid transparent; border-radius: 10px; padding: 10px 12px;
+  }
+  input:disabled { opacity: .5; }
+
+  .seg { display: inline-flex; background: var(--field); border-radius: 9px; padding: 2px; margin-bottom: 8px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  .toggles { display: flex; gap: 20px; margin: 4px 0 18px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; user-select: none; }
+  .switch input { appearance: none; width: 40px; height: 24px; border-radius: 12px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+  .switch input:checked { background: var(--ok); }
+  .switch input:checked::after { transform: translateX(16px); }
+
+  .buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+  button.btn { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; transition: opacity .15s, transform .05s; }
+  button.btn:active { transform: scale(.98); }
+  button.btn:disabled { opacity: .4; cursor: default; }
+  .primary { background: var(--accent); color: var(--accent-text); flex: 1; }
+  .danger { background: var(--err-bg); color: var(--err); }
+  .ghost { background: var(--field); color: var(--text); }
+  .msg { min-height: 20px; margin-top: 10px; font-size: 13px; color: var(--err); }
+  .saved { color: var(--muted); font-size: 12px; transition: opacity .4s; opacity: 0; margin-left: 6px; }
+  .saved.show { opacity: 1; }
+
+  .status { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 300px; transition: background .3s; }
+  .status .icon { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; margin-bottom: 16px; transition: background .3s, color .3s; }
+  .status .label { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .status .detail { color: var(--muted); margin-top: 6px; max-width: 34ch; word-break: break-word; }
+  .status .badge { margin-top: 14px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); display: none; }
+  .s-idle .icon { background: var(--idle-bg); color: var(--muted); }
+  .s-info .icon { background: var(--info-bg); color: var(--info); }
+  .s-wait .icon { background: var(--warn-bg); color: var(--warn); animation: pulse 1.8s ease-in-out infinite; }
+  .s-ok .icon { background: var(--ok-bg); color: var(--ok); }
+  .s-ok .label { color: var(--ok); }
+  .s-err .icon { background: var(--err-bg); color: var(--err); }
+  .s-err .label { color: var(--err); }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 35%, transparent); } 50% { box-shadow: 0 0 0 14px transparent; } }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .logcard { margin-top: 16px; padding: 0; overflow: hidden; }
+  .loghead { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .loghead h2 { margin: 0; }
+  .loghead button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; cursor: pointer; }
+  #log { background: var(--log-bg); color: var(--log-text); font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; height: 300px; overflow-y: auto; padding: 12px 20px; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  #log .t { color: #8e8e93; }
+  #log .WARNING { color: #ffd60a; }
+  #log .ERROR, #log .CRITICAL { color: #ff6961; }
+  #log .empty { color: #8e8e93; font-style: italic; }
+  .conn { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>PollEv Check-in</h1>
+      <div class="sub">Answers the first open question for you, then stops.</div>
+    </div>
+    <span class="conn"><span class="dot" id="connDot"></span><span id="connText">Connecting…</span></span>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Settings <span class="saved" id="saved">Saved to .env</span></h2>
+
+      <label class="field">
+        <span>PollEv host</span>
+        <div class="prefix"><em>pollev.com/</em><input type="text" id="host" autocomplete="off" spellcheck="false" placeholder="yourclub"></div>
+      </label>
+
+      <div class="field" style="margin-bottom:14px">
+        <div class="seg" role="group" aria-label="Stop condition">
+          <button type="button" id="modeEnd" aria-pressed="true">End time</button>
+          <button type="button" id="modeDur" aria-pressed="false">Duration</button>
+        </div>
+        <input type="time" id="endTime" aria-label="End time">
+        <input type="number" id="duration" min="1" max="1440" step="1" aria-label="Duration in minutes" placeholder="Minutes" hidden>
+      </div>
+
+      <label class="field">
+        <span>Answer for open-ended questions</span>
+        <input type="text" id="freeText" maxlength="200" placeholder="here">
+      </label>
+
+      <div class="toggles">
+        <label class="switch"><input type="checkbox" id="dryRun"> Dry run</label>
+        <label class="switch"><input type="checkbox" id="headed"> Show browser</label>
+      </div>
+
+      <div class="buttons">
+        <button class="btn primary" id="startBtn">Start</button>
+        <button class="btn danger" id="stopBtn" disabled>Stop</button>
+        <button class="btn ghost" id="loginBtn" title="Open a browser window to sign in with SSO / Duo">Sign in…</button>
+      </div>
+      <div class="msg" id="msg" role="alert"></div>
+    </section>
+
+    <section class="card status s-idle" id="statusCard" aria-live="polite">
+      <div class="icon" id="statusIcon">●</div>
+      <div class="label" id="statusLabel">Ready</div>
+      <div class="detail" id="statusDetail">Set your options and press Start.</div>
+      <div class="badge" id="dryBadge">DRY RUN · nothing will be submitted</div>
+    </section>
+  </div>
+
+  <section class="card logcard">
+    <div class="loghead"><h2>Log</h2><button id="clearLog">Clear</button></div>
+    <pre id="log"><span class="empty">Log lines will appear here.</span></pre>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const els = { host: $("host"), endTime: $("endTime"), duration: $("duration"), freeText: $("freeText"),
+  dryRun: $("dryRun"), headed: $("headed"), start: $("startBtn"), stop: $("stopBtn"), login: $("loginBtn") };
+let mode = "end_time";
+let active = false;
+
+const STATUS = {
+  idle:       { cls: "s-idle", icon: "●", label: "Ready" },
+  signing_in: { cls: "s-info", icon: '<span class="spin">◌</span>', label: "Signing in…" },
+  signed_in:  { cls: "s-info", icon: "✓", label: "Signed in" },
+  waiting:    { cls: "s-wait", icon: "⏳", label: "Waiting for question" },
+  question:   { cls: "s-info", icon: '<span class="spin">◌</span>', label: "Answering…" },
+  answered:   { cls: "s-ok",   icon: "✓", label: "Answered ✓" },
+  found:      { cls: "s-ok",   icon: "✓", label: "Found question" },
+  timed_out:  { cls: "s-idle", icon: "⏱", label: "Timed out" },
+  stopping:   { cls: "s-info", icon: '<span class="spin">◌</span>', label: "Stopping…" },
+  stopped:    { cls: "s-idle", icon: "■", label: "Stopped" },
+  error:      { cls: "s-err",  icon: "!", label: "Error" },
+};
+
+function renderStatus(s) {
+  active = !!s.active;
+  let st = STATUS[s.status] || STATUS.idle;
+  let label = st.label;
+  if (s.status === "signed_in" && s.mode === "login" && !s.active) label = "Signed in ✓";
+  const card = $("statusCard");
+  card.className = "card status " + st.cls;
+  $("statusIcon").innerHTML = st.icon;
+  $("statusLabel").textContent = label;
+  let detail = s.detail || "";
+  if (!detail) {
+    if (s.status === "idle") detail = s.signed_in_before ? "Saved sign-in found. Press Start." : "Sign in first if your school uses SSO.";
+    if (s.status === "signed_in" && s.mode === "login" && !s.active) detail = "Session saved. You can press Start now.";
+  }
+  $("statusDetail").textContent = detail;
+  $("dryBadge").style.display = s.active && s.dry_run && s.mode === "run" ? "inline-block" : "none";
+  els.start.disabled = active;
+  els.login.disabled = active;
+  els.stop.disabled = !active || s.status === "stopping";
+  els.start.textContent = active && s.mode === "run" ? "Running…" : "Start";
+}
+
+function addLog(e) {
+  const log = $("log");
+  const empty = log.querySelector(".empty");
+  if (empty) empty.remove();
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const line = document.createElement("div");
+  line.className = e.level;
+  const t = document.createElement("span"); t.className = "t"; t.textContent = e.time + "  ";
+  line.append(t, document.createTextNode(e.msg));
+  log.append(line);
+  while (log.childElementCount > 1000) log.firstElementChild.remove();
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+function setMode(m) {
+  mode = m;
+  $("modeEnd").setAttribute("aria-pressed", m === "end_time");
+  $("modeDur").setAttribute("aria-pressed", m === "duration");
+  els.endTime.hidden = m !== "end_time";
+  els.duration.hidden = m !== "duration";
+}
+
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  return data;
+}
+function showMsg(t) { $("msg").textContent = t || ""; }
+
+let savedTimer;
+async function saveField(body) {
+  try {
+    await api("/api/settings", body);
+    showMsg("");
+    const s = $("saved"); s.classList.add("show");
+    clearTimeout(savedTimer); savedTimer = setTimeout(() => s.classList.remove("show"), 1500);
+  } catch (e) { showMsg(e.message); }
+}
+
+function formBody() {
+  return { host: els.host.value.trim(), mode, end_time: els.endTime.value, duration: els.duration.value,
+           free_text: els.freeText.value, dry_run: els.dryRun.checked, headed: els.headed.checked };
+}
+
+els.host.addEventListener("change", () => saveField({ host: els.host.value.trim() }));
+els.freeText.addEventListener("change", () => saveField({ free_text: els.freeText.value }));
+els.endTime.addEventListener("change", () => saveField({ end_time: els.endTime.value }));
+els.duration.addEventListener("change", () => saveField({ duration: els.duration.value }));
+$("modeEnd").onclick = () => setMode("end_time");
+$("modeDur").onclick = () => setMode("duration");
+els.start.onclick = async () => { showMsg(""); try { await api("/api/start", formBody()); } catch (e) { showMsg(e.message); } };
+els.stop.onclick = async () => { try { await api("/api/stop"); } catch (e) { showMsg(e.message); } };
+els.login.onclick = async () => { showMsg(""); try { await api("/api/login", { host: els.host.value.trim() }); } catch (e) { showMsg(e.message); } };
+$("clearLog").onclick = () => { $("log").innerHTML = ""; };
+
+// Local UI conveniences (not secrets): remember toggle states.
+try {
+  els.dryRun.checked = localStorage.getItem("dryRun") === "1";
+  els.headed.checked = localStorage.getItem("headed") === "1";
+} catch {}
+for (const k of ["dryRun", "headed"]) els[k].addEventListener("change", () => { try { localStorage.setItem(k, els[k].checked ? "1" : "0"); } catch {} });
+
+async function loadSettings() {
+  const s = await (await fetch("/api/settings")).json();
+  els.host.value = s.host || "";
+  els.freeText.value = s.free_text || "here";
+  els.duration.value = s.duration || "120";
+  if (s.end_time) { els.endTime.value = s.end_time.padStart(5, "0"); setMode("end_time"); }
+  else setMode("duration");
+}
+
+function connect() {
+  const es = new EventSource("/api/events");
+  es.onopen = () => { $("connDot").classList.add("on"); $("connText").textContent = "Connected"; };
+  es.onerror = () => { $("connDot").classList.remove("on"); $("connText").textContent = "Reconnecting…"; };
+  es.addEventListener("status", (e) => renderStatus(JSON.parse(e.data)));
+  es.addEventListener("log", (e) => addLog(JSON.parse(e.data)));
+}
+
+loadSettings().catch((e) => showMsg("Couldn't load settings: " + e.message));
+connect();
+</script>
+</body>
+</html>
